@@ -218,6 +218,10 @@ class IndustryCycleSnapshot:
             raise DomainValidationError("sub_industry_id must be positive.")
         if self.aggregate_region_id is not None and self.aggregate_region_id < 1:
             raise DomainValidationError("aggregate_region_id must be positive.")
+        if not isinstance(self.target_period_end, date) or isinstance(
+            self.target_period_end, datetime
+        ):
+            raise DomainValidationError("target_period_end must be a calendar date.")
         if self.target_period_end > self.as_of.date():
             raise DomainValidationError("Target period must not exceed as_of date.")
         if self.period_start is not None and self.period_start > self.target_period_end:

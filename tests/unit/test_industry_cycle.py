@@ -1,7 +1,7 @@
 """Domain tests for Sprint 20 period selection and transition safeguards."""
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -17,7 +17,21 @@ from cyclescope.domain.entities.industry_inventory import (
     IndustryInventoryClassification,
     IndustryInventoryTrend,
 )
-from cyclescope.domain.entities.industry_signal import IndustrySignalUnit
+from cyclescope.domain.entities.industry_signal import (
+    IndustrySignalTemporalKind,
+    IndustrySignalType,
+    IndustrySignalUnit,
+)
+from cyclescope.domain.entities.industry_signal_aggregate import (
+    AggregateInputRole,
+    AggregateScopeRole,
+    AggregateStatus,
+    AggregationOperation,
+    AggregationPolicyCode,
+    IndustrySignalAggregateContributor,
+    IndustrySignalAggregateScope,
+    IndustrySignalAggregateSnapshot,
+)
 from cyclescope.domain.entities.industry_supply_demand import (
     IndustrySupplyDemandConfig,
     IndustrySupplyDemandInputReference,
@@ -156,21 +170,113 @@ def _snapshot(
 
 
 def _analyze(
-    rows: tuple[IndustrySupplyDemandSnapshot, ...], *, source_id: int | None = None
+    rows: tuple[IndustrySupplyDemandSnapshot, ...],
+    *,
+    source_id: int | None = None,
+    capacities: tuple[IndustrySignalAggregateSnapshot, ...] = (),
+    as_of: datetime = AS_OF,
 ):
     return calculate_industry_cycle(
         supply_demand_snapshots=rows,
-        capacity_aggregates=(),
+        capacity_aggregates=capacities,
         industry_id=1,
         sub_industry_id=None,
         aggregate_region_id=1,
         aggregate_region_code="WORLD",
-        requested_scope=SCOPE,
+        requested_scope=rows[-1].requested_scope,
         target_period_end=rows[-1].period_end,  # type: ignore[arg-type]
-        as_of=AS_OF,
+        as_of=as_of,
         calculated_at=AS_OF,
         config=_config(),
         source_id=source_id,
+    )
+
+
+def _capacity(
+    period_end: date,
+    *,
+    identity: int = 901,
+    value: str = "100",
+    source_id: int = 1,
+    requested_scope: tuple[tuple[int, str], ...] = SCOPE,
+    contributing_region: str = "JP",
+    classification: tuple[int | None, int | None] = (1, 1),
+    policy_version: int = 1,
+    calculation_version: int = 1,
+    as_of: datetime = AS_OF,
+    available_at: datetime = AS_OF,
+) -> IndustrySignalAggregateSnapshot:
+    scopes = (
+        IndustrySignalAggregateScope(1, "WORLD", AggregateScopeRole.AGGREGATE),
+        *(
+            IndustrySignalAggregateScope(
+                region_id, code, AggregateScopeRole.CONSTITUENT
+            )
+            for region_id, code in requested_scope
+        ),
+    )
+    contributor = IndustrySignalAggregateContributor(
+        observation_id=identity,
+        source_id=source_id,
+        revision_number=1,
+        region_code=contributing_region,
+        observation_date=period_end,
+        period_start=None,
+        period_end=None,
+        publication_date=period_end,
+        publication_datetime=available_at,
+        available_at=available_at,
+        collected_at=available_at,
+        source_reference=f"capacity-{identity}",
+        role=AggregateInputRole.MEASURE,
+        value=Decimal(value),
+        unit_code=IndustrySignalUnit.PERCENTAGE,
+        currency_code=None,
+        classification_version_id=classification[0],
+        classification_mapping_id=classification[1],
+        included=True,
+    )
+    return IndustrySignalAggregateSnapshot(
+        industry_id=1,
+        sub_industry_id=None,
+        signal_type=IndustrySignalType.CAPACITY_UTILIZATION,
+        temporal_kind=IndustrySignalTemporalKind.POINT,
+        aggregate_region_code="WORLD",
+        aggregate_region_id=1,
+        requested_scopes=tuple(
+            sorted(
+                scopes,
+                key=lambda scope: (
+                    scope.role.value,
+                    scope.region_code,
+                    scope.region_id,
+                ),
+            )
+        ),
+        scope_complete=True,
+        source_id=source_id,
+        unit_code=IndustrySignalUnit.PERCENTAGE,
+        currency_code=None,
+        observation_date=period_end,
+        period_start=None,
+        period_end=None,
+        as_of=as_of,
+        calculated_at=as_of,
+        policy_code=AggregationPolicyCode.CAPACITY_WEIGHTED_UTILIZATION,
+        policy_version=policy_version,
+        calculation_version=calculation_version,
+        operation=AggregationOperation.CAPACITY_WEIGHTED_AVERAGE,
+        minimum_coverage=Decimal("0.5"),
+        value=Decimal(value),
+        status=AggregateStatus.AVAILABLE,
+        expected_contributor_count=1,
+        actual_contributor_count=1,
+        coverage_ratio=Decimal(1),
+        confidence=None,
+        missing_reasons=(),
+        validation_warnings=(),
+        contributors=(contributor,),
+        id=identity,
     )
 
 
@@ -181,6 +287,53 @@ def test_configuration_rejects_invalid_confirmation_and_coverage() -> None:
         _config(minimum_coverage=Decimal("1.1"))
     with pytest.raises(DomainValidationError, match="finite"):
         _config(minimum_evidence_coverage=Decimal("NaN"))
+
+
+@pytest.mark.parametrize("invalid", [datetime(2025, 12, 31), "2025-12-31", None])
+def test_cycle_request_rejects_non_calendar_date(invalid: object) -> None:
+    with pytest.raises(DomainValidationError, match="calendar date"):
+        calculate_industry_cycle(
+            supply_demand_snapshots=(),
+            capacity_aggregates=(),
+            industry_id=1,
+            sub_industry_id=None,
+            aggregate_region_id=1,
+            aggregate_region_code="WORLD",
+            requested_scope=SCOPE,
+            target_period_end=invalid,  # type: ignore[arg-type]
+            as_of=AS_OF,
+            calculated_at=AS_OF,
+            config=_config(),
+        )
+
+
+def test_cycle_entity_rejects_datetime_target_and_future_calendar_date() -> None:
+    snapshot = _analyze(
+        (_snapshot(2, IndustrySupplyDemandPhase.BALANCED, growth="0", production="5"),)
+    )
+    with pytest.raises(DomainValidationError, match="calendar date"):
+        replace(snapshot, target_period_end=datetime(2025, 3, 31))  # type: ignore[arg-type]
+    with pytest.raises(DomainValidationError, match="calendar date"):
+        replace(snapshot, target_period_end="2025-03-31")  # type: ignore[arg-type]
+    with pytest.raises(DomainValidationError, match="must not exceed"):
+        replace(snapshot, target_period_end=date(2026, 1, 2))
+
+
+def test_service_rejects_target_date_after_as_of() -> None:
+    with pytest.raises(DomainValidationError, match="must not exceed"):
+        calculate_industry_cycle(
+            supply_demand_snapshots=(),
+            capacity_aggregates=(),
+            industry_id=1,
+            sub_industry_id=None,
+            aggregate_region_id=1,
+            aggregate_region_code="WORLD",
+            requested_scope=SCOPE,
+            target_period_end=date(2026, 1, 2),
+            as_of=AS_OF,
+            calculated_at=AS_OF,
+            config=_config(),
+        )
 
 
 def test_missing_exact_target_does_not_fall_back_to_latest_period() -> None:
@@ -257,6 +410,141 @@ def test_snapshot_after_as_of_is_never_selected() -> None:
     result = _analyze((future_as_of,))
     assert result.status.value == "INSUFFICIENT_DATA"
     assert result.phase is IndustryCyclePhase.UNKNOWN
+
+
+def test_valid_one_hundred_percent_capacity_is_audited_but_supplemental() -> None:
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    result = _analyze((row,), capacities=(_capacity(row.period_end),))  # type: ignore[arg-type]
+    capacity_refs = [
+        reference
+        for reference in result.input_references
+        if reference.role == "CURRENT_CAPACITY_UTILIZATION"
+    ]
+    assert result.phase is IndustryCyclePhase.UNKNOWN
+    assert len(capacity_refs) == 1
+    assert capacity_refs[0].included
+    assert capacity_refs[0].aggregate_id == 901
+    assert result.components[-1].categorical_value == "SATURATED"
+
+
+def test_below_one_hundred_utilization_does_not_establish_peak() -> None:
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    result = _analyze((row,), capacities=(_capacity(row.period_end, value="99.9"),))  # type: ignore[arg-type]
+    assert result.phase is IndustryCyclePhase.UNKNOWN
+    assert result.components[-1].categorical_value == "BELOW_BOUNDARY"
+
+
+@pytest.mark.parametrize(
+    ("capacity_overrides", "reason"),
+    [
+        ({"source_id": 2}, "source differs"),
+        (
+            {"requested_scope": ((3, "US"),), "contributing_region": "US"},
+            "requested scope differs",
+        ),
+        ({"contributing_region": "US"}, "actual contributor regions differ"),
+        ({"classification": (2, 2)}, "classification cohort differs"),
+        (
+            {
+                "as_of": AS_OF + timedelta(days=1),
+                "available_at": AS_OF + timedelta(days=1),
+            },
+            "after the PIT cutoff",
+        ),
+        ({"available_at": AS_OF + timedelta(days=1)}, "violates the PIT/source policy"),
+    ],
+)
+def test_incompatible_capacity_is_excluded_with_reason(
+    capacity_overrides: dict[str, object], reason: str
+) -> None:
+    capacity_overrides = dict(capacity_overrides)
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    request_scope = SCOPE
+    if (
+        capacity_overrides.get("contributing_region") == "US"
+        and "requested_scope" not in capacity_overrides
+    ):
+        request_scope = ((2, "JP"), (3, "US"))
+        row = replace(row, requested_scope=request_scope)
+        capacity_overrides["requested_scope"] = request_scope
+    capacity = _capacity(row.period_end, **capacity_overrides)  # type: ignore[arg-type]
+    result = _analyze((row,), capacities=(capacity,))
+    excluded = [
+        reference
+        for reference in result.input_references
+        if reference.aggregate_id == capacity.id and not reference.included
+    ]
+    assert len(excluded) == 1
+    assert reason.lower() in (excluded[0].exclusion_reason or "").lower()
+
+
+def test_incompatible_capacity_calculation_cohorts_are_all_excluded() -> None:
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    capacities = (
+        _capacity(row.period_end, identity=901, calculation_version=1),
+        _capacity(row.period_end, identity=902, calculation_version=2),
+    )
+    result = _analyze((row,), capacities=capacities)  # type: ignore[arg-type]
+    excluded = [
+        reference
+        for reference in result.input_references
+        if reference.role == "EXCLUDED_CAPACITY_UTILIZATION"
+    ]
+    assert {reference.aggregate_id for reference in excluded} == {901, 902}
+    assert all(
+        "Multiple capacity calculation cohorts" in (item.exclusion_reason or "")
+        for item in excluded
+    )
+
+
+def test_capacity_is_matched_to_its_exact_historical_period() -> None:
+    rows = (
+        _snapshot(1, IndustrySupplyDemandPhase.BALANCED, growth="0", production="5"),
+        _snapshot(2, IndustrySupplyDemandPhase.BALANCED, growth="0", production="5"),
+    )
+    earlier_capacity = _capacity(rows[0].period_end, identity=910)  # type: ignore[arg-type]
+    result = _analyze(rows, capacities=(earlier_capacity,))
+    history_refs = [
+        reference
+        for reference in result.input_references
+        if reference.aggregate_id == 910
+    ]
+    assert len(history_refs) == 1
+    assert history_refs[0].included
+    assert history_refs[0].role.startswith("HISTORY_")
+
+
+def test_missing_capacity_is_explicit_unavailable_component() -> None:
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    result = _analyze((row,))
+    assert result.phase is IndustryCyclePhase.UNKNOWN
+    assert result.components[-1].available is False
+    assert "No compatible" in (result.components[-1].reason or "")
 
 
 def test_transition_requires_policy_order_and_confirmation() -> None:
@@ -384,3 +672,24 @@ def test_peak_requires_deteriorating_demand_and_inventory_pressure() -> None:
     )
     assert result.phase is IndustryCyclePhase.PEAK
     assert result.previous_phase is IndustryCyclePhase.EXPANSION
+
+
+def test_utilization_only_supports_peak_with_prior_expansion_and_slowing_demand() -> (
+    None
+):
+    rows = (
+        _snapshot(
+            0, IndustrySupplyDemandPhase.EXPANSION, growth="0.05", production="5"
+        ),
+        _snapshot(
+            1, IndustrySupplyDemandPhase.EXPANSION, growth="0.06", production="6"
+        ),
+        _snapshot(
+            2, IndustrySupplyDemandPhase.DEMAND_SLOWDOWN, growth="0.03", production="7"
+        ),
+    )
+    target_capacity = _capacity(rows[-1].period_end)  # type: ignore[arg-type]
+    with_capacity = _analyze(rows, capacities=(target_capacity,))
+    without_capacity = _analyze(rows)
+    assert with_capacity.phase is IndustryCyclePhase.PEAK
+    assert without_capacity.phase is IndustryCyclePhase.UNKNOWN

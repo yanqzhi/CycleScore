@@ -790,6 +790,10 @@ def calculate_industry_cycle(
         raise DomainValidationError("as_of must be timezone-aware.")
     if calculated_at.tzinfo is None or calculated_at.utcoffset() is None:
         raise DomainValidationError("calculated_at must be timezone-aware.")
+    if not isinstance(target_period_end, date) or isinstance(
+        target_period_end, datetime
+    ):
+        raise DomainValidationError("target_period_end must be a calendar date.")
     if config.transition_policy_version != _TRANSITION_POLICY_VERSION:
         raise DomainValidationError(
             "Unsupported industry cycle transition policy version."
@@ -902,7 +906,6 @@ def calculate_industry_cycle(
         for aggregate in capacity_aggregates:
             if (
                 aggregate.id is None
-                or aggregate.as_of > cutoff
                 or aggregate.observation_date is None
                 or aggregate.observation_date > target_period_end
             ):
@@ -1105,7 +1108,6 @@ def calculate_industry_cycle(
             aggregate.id is None
             or aggregate.id in selected_capacity_ids
             or aggregate.signal_type is not IndustrySignalType.CAPACITY_UTILIZATION
-            or aggregate.as_of > cutoff
             or aggregate.observation_date is None
             or aggregate.observation_date > target_period_end
         ):
