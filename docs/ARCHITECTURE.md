@@ -155,3 +155,16 @@ the configured threshold, the result remains `UNKNOWN` even if the current
 flow pair is sufficient to produce a partial snapshot. Repositories append
 snapshot, scope, and input provenance rows and flush only; the caller owns the
 transaction. See `INDUSTRY_SUPPLY_DEMAND_ENGINE_SPEC.md`.
+
+# Industry Cycle Analysis (Sprint 20)
+
+`AnalyzeIndustryCycle` composes persisted Sprint 19 supply-demand snapshots
+with optional same-date Sprint 17 capacity-utilization aggregates. Its Domain
+service does not recalculate aggregation, inventory, or supply-demand values.
+It applies transparent directional rules to compatible historical snapshots;
+there is no score or calibrated confidence. Exact target dates, UTC PIT
+cutoffs, source/classification/policy signatures, requested and actual region
+composition, and equal-duration adjacent periods are enforced. Selected and
+excluded inputs are stored in append-only snapshots. The repository flushes
+only, so the caller owns transaction boundaries. See
+`INDUSTRY_CYCLE_ANALYSIS_ENGINE_SPEC.md`.

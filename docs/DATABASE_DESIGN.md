@@ -153,3 +153,17 @@ RESTRICT, numeric fields follow the existing NUMERIC precision contracts, and
 the repository flushes parent/children without committing. Downgrade removes
 only the three Sprint 19 tables. See
 `INDUSTRY_SUPPLY_DEMAND_ENGINE_SPEC.md`.
+
+## Industry Cycle Analysis (Sprint 20)
+
+Migration `0028_industry_cycle_analysis` follows
+`0027_industry_supply_demand_engine` and additively creates
+`industry_cycle_snapshots`, `industry_cycle_inputs`, and
+`industry_cycle_scopes`. Snapshots preserve phase, transition/persistence, the
+complete versioned rule configuration, JSON component values (Decimal values
+encoded as strings), calculation version, coverage, PIT timestamps, and unavailable reasons. Input
+rows reference selected or excluded Sprint 17–19 snapshots with availability,
+source, period, coverage, and reason metadata. Scope rows retain requested and
+actual contributing regions separately. Foreign keys use RESTRICT; the
+repository appends and flushes only. Downgrade removes only the three Sprint 20
+tables.

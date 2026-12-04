@@ -32,6 +32,18 @@ from cyclescope.domain.entities.financial_data import (
 )
 from cyclescope.domain.entities.fx_rate import FxRate
 from cyclescope.domain.entities.industry import Industry
+from cyclescope.domain.entities.industry_cycle import (
+    IndustryCycleComponent,
+    IndustryCycleComponentCode,
+    IndustryCycleConfig,
+    IndustryCycleConfirmation,
+    IndustryCycleDirection,
+    IndustryCycleInputReference,
+    IndustryCyclePhase,
+    IndustryCycleSnapshot,
+    IndustryCycleStatus,
+    IndustryCycleTransition,
+)
 from cyclescope.domain.entities.industry_inventory import (
     IndustryInventoryClassification,
     IndustryInventoryConfig,
@@ -137,6 +149,16 @@ __all__ = [
     "CycleScoreInputReference",
     "CycleScoreObservation",
     "CycleScoreStatus",
+    "IndustryCycleComponent",
+    "IndustryCycleComponentCode",
+    "IndustryCycleConfirmation",
+    "IndustryCycleConfig",
+    "IndustryCycleDirection",
+    "IndustryCycleInputReference",
+    "IndustryCyclePhase",
+    "IndustryCycleSnapshot",
+    "IndustryCycleStatus",
+    "IndustryCycleTransition",
     "DailyPrice",
     "DataSource",
     "DataAnomaly",

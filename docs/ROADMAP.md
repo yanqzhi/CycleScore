@@ -14,6 +14,7 @@
 - Sprint 15: Provider-neutral point, period, and event industry signal observations with append-only PIT persistence, source-scoped revisions, ingestion contracts, and explicit ambiguity handling.
 - Sprint 18: Descriptive industry inventory cycle analysis over persisted PIT aggregates, with exact calendar YoY matching, production/shipments period diagnostics, versioned classification thresholds, explicit scope/source provenance, and append-only snapshots.
 - Sprint 19: Descriptive industry supply-demand analysis over persisted production/shipments aggregates and exact-linked inventory context, with PIT cohort matching, explicit phase thresholds, input/scope audit, and append-only snapshots.
+- Sprint 20: Descriptive Industry Cycle Analysis over compatible Sprint 19 history with optional Sprint 17 utilization corroboration, explicit PIT provenance, versioned confirmation policy, and append-only snapshots; no score or investment recommendation.
 
 ## Recommended next step
 
@@ -30,6 +31,11 @@ Supply & Demand thresholds, and graph-write concurrency coordination remain
 future work. Sprint 19 currently supports only exact-period PRODUCTION and
 SHIPMENTS pairs; it does not use Orders/Sales, interpolate missing periods, or
 perform currency/unit conversion.
+
+Sprint 20 remains descriptive and uncalibrated. Its strict equal-duration,
+adjacent-period rule may exclude real calendar quarter series with unequal day
+counts. Capacity events, frequency inference, seasonality, and confidence
+calibration remain future work.
 # Sprint 12 — Value Score
 
 Value Score v1 is implemented as an append-only point-in-time snapshot engine.

@@ -11,6 +11,10 @@ from cyclescope.application.dto.cycle_score import (
     CalculateCycleScoreRequest,
     CycleScoreResponse,
 )
+from cyclescope.application.dto.industry_cycle import (
+    AnalyzeIndustryCycleRequest,
+    AnalyzeIndustryCycleResult,
+)
 from cyclescope.application.dto.industry_signal import (
     GetIndustrySignalsRequest,
     GetIndustrySignalsResult,
@@ -86,6 +90,8 @@ from cyclescope.application.dto.valuation import (
 __all__ = [
     "CalculateCycleScoreRequest",
     "CycleScoreResponse",
+    "AnalyzeIndustryCycleRequest",
+    "AnalyzeIndustryCycleResult",
     "CalculateInventoryRequest",
     "CalculateInventoryResponse",
     "CreateClassificationSchemeRequest",

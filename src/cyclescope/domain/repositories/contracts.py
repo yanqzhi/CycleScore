@@ -22,6 +22,7 @@ from cyclescope.domain.entities.financial_data import (
     FinancialStatementItem,
 )
 from cyclescope.domain.entities.fx_rate import FxRate
+from cyclescope.domain.entities.industry_cycle import IndustryCycleSnapshot
 from cyclescope.domain.entities.industry_inventory import IndustryInventorySnapshot
 from cyclescope.domain.entities.industry_signal import (
     IndustrySignalObservation,
@@ -253,6 +254,24 @@ class IndustrySupplyDemandRepository(ABC):
         self, industry_id: int, *, as_of: datetime | None = None
     ) -> list[IndustrySupplyDemandSnapshot]:
         """List append-only snapshots, optionally filtered by point-in-time cutoff."""
+
+
+class IndustryCycleRepository(ABC):
+    """Append-only point-in-time industry cycle assessments."""
+
+    @abstractmethod
+    def create(self, snapshot: IndustryCycleSnapshot) -> IndustryCycleSnapshot:
+        """Append snapshot, scopes, and input audit rows; caller owns transaction."""
+
+    @abstractmethod
+    def get_by_id(self, snapshot_id: int) -> IndustryCycleSnapshot | None:
+        """Retrieve a snapshot with its persisted scopes and inputs."""
+
+    @abstractmethod
+    def list_by_industry(
+        self, industry_id: int, *, as_of: datetime | None = None
+    ) -> list[IndustryCycleSnapshot]:
+        """List append-only results with an optional PIT visibility cutoff."""
 
 
 class ClassificationSchemeRepository(ABC):

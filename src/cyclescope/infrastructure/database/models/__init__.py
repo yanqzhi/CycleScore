@@ -17,6 +17,11 @@ from cyclescope.infrastructure.database.models.financial_data import (
     FinancialStatementItemModel,
     FinancialStatementModel,
 )
+from cyclescope.infrastructure.database.models.industry_cycle import (
+    IndustryCycleInputModel,
+    IndustryCycleScopeModel,
+    IndustryCycleSnapshotModel,
+)
 from cyclescope.infrastructure.database.models.industry_inventory import (
     IndustryInventoryInputModel,
     IndustryInventoryScopeModel,
@@ -115,6 +120,9 @@ __all__ = [
     "IndustrySupplyDemandSnapshotModel",
     "IndustrySupplyDemandInputModel",
     "IndustrySupplyDemandScopeModel",
+    "IndustryCycleSnapshotModel",
+    "IndustryCycleInputModel",
+    "IndustryCycleScopeModel",
     "ClassificationSchemeModel",
     "ClassificationVersionModel",
     "IndustryClassificationMappingModel",
