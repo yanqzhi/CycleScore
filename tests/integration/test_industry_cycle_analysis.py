@@ -262,6 +262,8 @@ def _signal_snapshot(
     observation_id: int,
     value: str,
     source_id: int = 1,
+    policy_version: int = 1,
+    calculation_version: int = 1,
 ) -> IndustrySignalAggregateSnapshot:
     period_end = date(2025, 12, 31)
     is_capacity = signal is IndustrySignalType.CAPACITY_UTILIZATION
@@ -319,8 +321,8 @@ def _signal_snapshot(
             if is_capacity
             else AggregationPolicyCode.FLOW_SUM
         ),
-        policy_version=1,
-        calculation_version=1,
+        policy_version=policy_version,
+        calculation_version=calculation_version,
         operation=(
             AggregationOperation.CAPACITY_WEIGHTED_AVERAGE
             if is_capacity
@@ -448,6 +450,15 @@ def test_capacity_is_selected_from_persisted_s17_and_s19_repositories(
             value="100",
         )
     )
+    unsupported_capacity = aggregates.create(
+        _signal_snapshot(
+            IndustrySignalType.CAPACITY_UTILIZATION,
+            aggregate_id=704,
+            observation_id=capacity_observation.id or 0,
+            value="99",
+            policy_version=2,
+        )
+    )
     flow_references = tuple(
         IndustrySupplyDemandInputReference(
             role=role,
@@ -540,12 +551,22 @@ def test_capacity_is_selected_from_persisted_s17_and_s19_repositories(
     )
     assert capacity_reference.included
     assert capacity_reference.role == "CURRENT_CAPACITY_UTILIZATION"
+    unsupported_reference = next(
+        reference
+        for reference in result.snapshot.input_references
+        if reference.aggregate_id == unsupported_capacity.id
+    )
+    assert not unsupported_reference.included
+    assert "Unsupported capacity utilization aggregation policy version" in (
+        unsupported_reference.exclusion_reason or ""
+    )
     assert result.snapshot.phase.value == "UNKNOWN"
     assert stored_flow.id is not None
     session.commit()
     restored = cycle_repository.get_by_id(result.snapshot.id or 0)
     assert restored is not None
     assert capacity_reference in restored.input_references
+    assert unsupported_reference in restored.input_references
 
 
 def test_application_use_case_uses_one_pit_cutoff_and_appends(session: Session) -> None:

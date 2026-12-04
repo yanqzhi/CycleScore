@@ -28,6 +28,8 @@ from cyclescope.domain.entities.industry_signal_aggregate import (
     AggregateInputRole,
     AggregateScopeRole,
     AggregateStatus,
+    AggregationOperation,
+    AggregationPolicyCode,
     IndustrySignalAggregateSnapshot,
 )
 from cyclescope.domain.entities.industry_supply_demand import (
@@ -41,6 +43,8 @@ from cyclescope.domain.exceptions import DomainValidationError
 _ZERO = Decimal(0)
 _ONE = Decimal(1)
 _TRANSITION_POLICY_VERSION = 1
+_CAPACITY_AGGREGATION_POLICY_VERSION = 1
+_CAPACITY_AGGREGATION_CALCULATION_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +267,14 @@ def _capacity_reason(
         return "Capacity utilization aggregate has no persisted ID."
     if row.signal_type is not IndustrySignalType.CAPACITY_UTILIZATION:
         return "Aggregate is not CAPACITY_UTILIZATION."
+    if row.policy_code is not AggregationPolicyCode.CAPACITY_WEIGHTED_UTILIZATION:
+        return "Capacity utilization requires the CAPACITY_WEIGHTED_UTILIZATION policy."
+    if row.operation is not AggregationOperation.CAPACITY_WEIGHTED_AVERAGE:
+        return "Capacity utilization requires the CAPACITY_WEIGHTED_AVERAGE operation."
+    if row.policy_version != _CAPACITY_AGGREGATION_POLICY_VERSION:
+        return "Unsupported capacity utilization aggregation policy version."
+    if row.calculation_version != _CAPACITY_AGGREGATION_CALCULATION_VERSION:
+        return "Unsupported capacity utilization calculation version."
     if row.temporal_kind is not IndustrySignalTemporalKind.POINT:
         return "Capacity utilization must be a point observation."
     if row.observation_date != current.period_end:
@@ -917,35 +929,8 @@ def calculate_industry_cycle(
                 capacity_candidates.append(aggregate)
             else:
                 capacity_reasons[aggregate.id] = reason
-        cap_signature = {
-            (
-                item.policy_code,
-                item.policy_version,
-                item.calculation_version,
-                tuple(
-                    sorted(
-                        {
-                            (
-                                contributor.classification_version_id,
-                                contributor.classification_mapping_id,
-                            )
-                            for contributor in item.contributors
-                            if contributor.included
-                            and contributor.role is AggregateInputRole.MEASURE
-                        },
-                        key=lambda value: (value[0] or 0, value[1] or 0),
-                    )
-                ),
-            )
-            for item in capacity_candidates
-        }
         selected_capacity = None
-        if len(cap_signature) > 1:
-            for item in capacity_candidates:
-                capacity_reasons[item.id or 0] = (
-                    "Multiple capacity calculation cohorts exist for the same date."
-                )
-        elif capacity_candidates:
+        if capacity_candidates:
             selected_capacity = max(
                 capacity_candidates,
                 key=lambda item: (item.as_of, item.id or 0),

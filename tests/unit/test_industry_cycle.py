@@ -203,6 +203,10 @@ def _capacity(
     classification: tuple[int | None, int | None] = (1, 1),
     policy_version: int = 1,
     calculation_version: int = 1,
+    policy_code: AggregationPolicyCode = (
+        AggregationPolicyCode.CAPACITY_WEIGHTED_UTILIZATION
+    ),
+    operation: AggregationOperation = (AggregationOperation.CAPACITY_WEIGHTED_AVERAGE),
     as_of: datetime = AS_OF,
     available_at: datetime = AS_OF,
 ) -> IndustrySignalAggregateSnapshot:
@@ -236,7 +240,7 @@ def _capacity(
         classification_mapping_id=classification[1],
         included=True,
     )
-    return IndustrySignalAggregateSnapshot(
+    result = IndustrySignalAggregateSnapshot(
         industry_id=1,
         sub_industry_id=None,
         signal_type=IndustrySignalType.CAPACITY_UTILIZATION,
@@ -278,6 +282,12 @@ def _capacity(
         contributors=(contributor,),
         id=identity,
     )
+    # The aggregate entity rejects these mismatches by design. Mutate the
+    # frozen value only in this fixture to exercise the cycle service's
+    # defensive policy check on malformed legacy/persisted input.
+    object.__setattr__(result, "policy_code", policy_code)
+    object.__setattr__(result, "operation", operation)
+    return result
 
 
 def test_configuration_rejects_invalid_confirmation_and_coverage() -> None:
@@ -493,27 +503,64 @@ def test_incompatible_capacity_is_excluded_with_reason(
     assert reason.lower() in (excluded[0].exclusion_reason or "").lower()
 
 
-def test_incompatible_capacity_calculation_cohorts_are_all_excluded() -> None:
+@pytest.mark.parametrize(
+    ("overrides", "reason"),
+    [
+        (
+            {"policy_code": AggregationPolicyCode.CAPACITY_SUM},
+            "CAPACITY_WEIGHTED_UTILIZATION policy",
+        ),
+        (
+            {"operation": AggregationOperation.SUM},
+            "CAPACITY_WEIGHTED_AVERAGE operation",
+        ),
+        (
+            {"policy_version": 2},
+            "Unsupported capacity utilization aggregation policy version",
+        ),
+        (
+            {"calculation_version": 2},
+            "Unsupported capacity utilization calculation version",
+        ),
+    ],
+)
+def test_unsupported_capacity_policy_is_excluded_with_reason(
+    overrides: dict[str, object], reason: str
+) -> None:
     row = _snapshot(
         2,
         IndustrySupplyDemandPhase.BALANCED,
         growth="0",
         production="5",
     )
-    capacities = (
-        _capacity(row.period_end, identity=901, calculation_version=1),
-        _capacity(row.period_end, identity=902, calculation_version=2),
-    )
-    result = _analyze((row,), capacities=capacities)  # type: ignore[arg-type]
+    capacity = _capacity(row.period_end, **overrides)  # type: ignore[arg-type]
+    result = _analyze((row,), capacities=(capacity,))
     excluded = [
         reference
         for reference in result.input_references
-        if reference.role == "EXCLUDED_CAPACITY_UTILIZATION"
+        if reference.aggregate_id == capacity.id and not reference.included
     ]
-    assert {reference.aggregate_id for reference in excluded} == {901, 902}
-    assert all(
-        "Multiple capacity calculation cohorts" in (item.exclusion_reason or "")
-        for item in excluded
+    assert len(excluded) == 1
+    assert reason in (excluded[0].exclusion_reason or "")
+
+
+def test_multiple_capacity_policy_cohorts_select_only_supported_policy() -> None:
+    row = _snapshot(
+        2,
+        IndustrySupplyDemandPhase.BALANCED,
+        growth="0",
+        production="5",
+    )
+    supported = _capacity(row.period_end, identity=901)
+    unsupported = _capacity(row.period_end, identity=902, policy_version=2)
+    result = _analyze((row,), capacities=(unsupported, supported))
+    references = {
+        reference.aggregate_id: reference for reference in result.input_references
+    }
+    assert references[901].included
+    assert references[902].included is False
+    assert "Unsupported capacity utilization aggregation policy version" in (
+        references[902].exclusion_reason or ""
     )
 
 
