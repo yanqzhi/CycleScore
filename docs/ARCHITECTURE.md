@@ -168,3 +168,18 @@ composition, and equal-duration adjacent periods are enforced. Selected and
 excluded inputs are stored in append-only snapshots. The repository flushes
 only, so the caller owns transaction boundaries. See
 `INDUSTRY_CYCLE_ANALYSIS_ENGINE_SPEC.md`.
+
+# Industry Cycle Calibration (Sprint 21)
+
+`CalibrateIndustryCycle` reads persisted Sprint 20 snapshots and resolves their
+referenced Sprint 19 demand snapshots through their respective repositories,
+applies PIT and full cohort checks, and appends a separate walk-forward
+threshold sensitivity report. The cohort signature covers demand-region
+composition, source/unit/currency, configuration values and versions,
+calculation versions, classification/policy references, and availability
+status. Its Domain service reviews only the explicit coverage and persistence
+gates; it does not recalculate phase rules or modify any Sprint 20 snapshot.
+Candidate values are caller supplied, fold boundaries and input hashes are
+deterministic, and insufficient samples remain null/explicit. Calibration
+output has no production-config write path and the repository flushes only. See
+`INDUSTRY_CYCLE_CALIBRATION_SPEC.md`.

@@ -15,10 +15,11 @@
 - Sprint 18: Descriptive industry inventory cycle analysis over persisted PIT aggregates, with exact calendar YoY matching, production/shipments period diagnostics, versioned classification thresholds, explicit scope/source provenance, and append-only snapshots.
 - Sprint 19: Descriptive industry supply-demand analysis over persisted production/shipments aggregates and exact-linked inventory context, with PIT cohort matching, explicit phase thresholds, input/scope audit, and append-only snapshots.
 - Sprint 20: Descriptive Industry Cycle Analysis over compatible Sprint 19 history with optional Sprint 17 utilization corroboration, explicit PIT provenance, versioned confirmation policy, and append-only snapshots; no score or investment recommendation.
+- Sprint 21: PIT walk-forward sensitivity review of Sprint 20 coverage and persistence gates, with deterministic caller-supplied threshold candidates and append-only audit; no automatic threshold selection or production activation.
 
 ## Recommended next step
 
-Further industry cycle analysis requires calibrated thresholds and sufficiently complete regional time series. Industry Inventory and Supply & Demand v1 are descriptive only; Supply & Demand does not infer capacity or investment signals.
+Further industry cycle analysis requires domain-reviewed calibration against independent labels and sufficiently complete regional time series. Sprint 21 provides descriptive sensitivity diagnostics only; it does not establish ground truth or recommend thresholds. Industry Inventory and Supply & Demand v1 are descriptive only; Supply & Demand does not infer capacity or investment signals.
 
 ## Current boundary
 
@@ -34,8 +35,10 @@ perform currency/unit conversion.
 
 Sprint 20 remains descriptive and uncalibrated. Its strict equal-duration,
 adjacent-period rule may exclude real calendar quarter series with unequal day
-counts. Capacity events, frequency inference, seasonality, and confidence
-calibration remain future work.
+counts. Sprint 21 sensitivity results are separate from operational
+configuration and cannot be promoted automatically. Independent target labels,
+capacity events, frequency inference, seasonality, and confidence calibration
+remain future work.
 # Sprint 12 — Value Score
 
 Value Score v1 is implemented as an append-only point-in-time snapshot engine.

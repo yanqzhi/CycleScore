@@ -14,6 +14,9 @@ from cyclescope.infrastructure.database.repositories.data_quality import (
 from cyclescope.infrastructure.database.repositories.industry_cycle import (
     SQLAlchemyIndustryCycleRepository,
 )
+from cyclescope.infrastructure.database.repositories.industry_cycle_calibration import (
+    SQLAlchemyIndustryCycleCalibrationRepository,
+)
 from cyclescope.infrastructure.database.repositories.industry_inventory import (
     SQLAlchemyIndustryInventoryRepository,
 )
@@ -71,6 +74,7 @@ __all__ = [
     "SQLAlchemyIndustrySignalAggregateRepository",
     "SQLAlchemyIndustryInventoryRepository",
     "SQLAlchemyIndustryCycleRepository",
+    "SQLAlchemyIndustryCycleCalibrationRepository",
     "SQLAlchemyIndustrySupplyDemandRepository",
     "SQLAlchemyClassificationSchemeRepository",
     "SQLAlchemyClassificationVersionRepository",

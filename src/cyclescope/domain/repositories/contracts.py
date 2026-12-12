@@ -23,6 +23,9 @@ from cyclescope.domain.entities.financial_data import (
 )
 from cyclescope.domain.entities.fx_rate import FxRate
 from cyclescope.domain.entities.industry_cycle import IndustryCycleSnapshot
+from cyclescope.domain.entities.industry_cycle_calibration import (
+    IndustryCycleCalibrationRun,
+)
 from cyclescope.domain.entities.industry_inventory import IndustryInventorySnapshot
 from cyclescope.domain.entities.industry_signal import (
     IndustrySignalObservation,
@@ -272,6 +275,18 @@ class IndustryCycleRepository(ABC):
         self, industry_id: int, *, as_of: datetime | None = None
     ) -> list[IndustryCycleSnapshot]:
         """List append-only results with an optional PIT visibility cutoff."""
+
+
+class IndustryCycleCalibrationRepository(ABC):
+    """Append-only calibration reports; never a production-config store."""
+
+    @abstractmethod
+    def create(self, run: IndustryCycleCalibrationRun) -> IndustryCycleCalibrationRun:
+        """Append a run and all candidate/fold/input audit rows."""
+
+    @abstractmethod
+    def get_by_id(self, run_id: int) -> IndustryCycleCalibrationRun | None:
+        """Retrieve an immutable report with its complete audit trail."""
 
 
 class ClassificationSchemeRepository(ABC):

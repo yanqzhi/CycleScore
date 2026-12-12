@@ -167,3 +167,18 @@ source, period, coverage, and reason metadata. Scope rows retain requested and
 actual contributing regions separately. Foreign keys use RESTRICT; the
 repository appends and flushes only. Downgrade removes only the three Sprint 20
 tables.
+
+## Industry Cycle Calibration (Sprint 21)
+
+Migration `0029_industry_cycle_calibration` follows
+`0028_industry_cycle_analysis`. It additively creates append-only run,
+candidate, fold, and input-audit tables. Runs preserve a canonical request hash,
+PIT cutoff and complete candidate request; fold rows keep train/validation
+boundaries and nullable metrics; input rows reference Sprint 20 snapshots and
+retain inclusion/exclusion reasons and the full cohort signature. Sprint 19
+lineage is resolved from the referenced immutable snapshots, including Demand
+Region, source/unit/currency, config values/versions, calculation versions, and
+classification/policy references. The schema enforces that no candidate is
+automatically selected. Existing Sprint 19 and Sprint 20 data is read-only,
+foreign keys use RESTRICT, repository writes flush only, and downgrade removes
+only these four tables. See `INDUSTRY_CYCLE_CALIBRATION_SPEC.md`.

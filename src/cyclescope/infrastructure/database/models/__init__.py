@@ -22,6 +22,12 @@ from cyclescope.infrastructure.database.models.industry_cycle import (
     IndustryCycleScopeModel,
     IndustryCycleSnapshotModel,
 )
+from cyclescope.infrastructure.database.models.industry_cycle_calibration import (
+    IndustryCycleCalibrationCandidateModel,
+    IndustryCycleCalibrationFoldModel,
+    IndustryCycleCalibrationInputModel,
+    IndustryCycleCalibrationRunModel,
+)
 from cyclescope.infrastructure.database.models.industry_inventory import (
     IndustryInventoryInputModel,
     IndustryInventoryScopeModel,
@@ -123,6 +129,10 @@ __all__ = [
     "IndustryCycleSnapshotModel",
     "IndustryCycleInputModel",
     "IndustryCycleScopeModel",
+    "IndustryCycleCalibrationRunModel",
+    "IndustryCycleCalibrationCandidateModel",
+    "IndustryCycleCalibrationFoldModel",
+    "IndustryCycleCalibrationInputModel",
     "ClassificationSchemeModel",
     "ClassificationVersionModel",
     "IndustryClassificationMappingModel",
