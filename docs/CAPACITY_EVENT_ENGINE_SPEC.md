@@ -1,8 +1,8 @@
-# Capacity Event & Effective Capacity Engine v1.4
+# Capacity Event & Effective Capacity Engine v1.5
 
 - Project: CycleScope
 - Sprint: 22
-- Status: Formal design baseline — v1.4 persistence-authority and canonical-text clarifications; implementation HOLD until accepted
+- Status: Formal design baseline — v1.5 manifest ordering and Unicode normalization clarifications; implementation HOLD until accepted
 - Decision: Facility is the canonical capacity aggregation unit.
 - Baseline: repository state reviewed at `bd45b8e`
 - Dependencies: Sprint 15 Industry Signal Data Foundation; Sprint 16 Classification & Region Master; Sprint 17 Industry Signal Aggregation; Sprint 19 Industry Supply & Demand; Sprint 20 Industry Cycle Analysis; Sprint 21 Industry Cycle Calibration.
@@ -587,7 +587,7 @@ For nullable optional references, SQLite's composite-FK NULL behavior is accepta
 - `membership_finalized_at` (nullable until finalization);
 - `membership_status` (`BUILDING` / `FINALIZED`).
 
-The requested set is the sorted, duplicate-free list of internal `facility_id` values selected by the request's scope resolver before eligibility filtering. Canonical manifest bytes are the UTF-8 encoding of the ASCII UUID/string IDs joined by a single LF (`\n`), with no leading/trailing LF and no terminal newline. The hash is SHA-256 of those bytes. The member ledger must contain exactly one row for every requested facility, including excluded facilities; no unrequested facility may appear.
+The requested set is the duplicate-free list of internal integer `facility_id` values selected by the request's scope resolver before eligibility filtering. Sort IDs by **numeric ascending order** (never lexicographically), then serialize each as a base-10 ASCII string with no leading zeros (`0` is the sole representation of zero). Canonical manifest bytes are the UTF-8/ASCII encoding of those strings joined by a single LF (`\n`), with no leading/trailing LF and no terminal newline. The hash is SHA-256 of those exact bytes. The member ledger must contain exactly one row for every requested facility, including excluded facilities; no unrequested facility may appear.
 
 SQLite cannot express “child rows exactly equal an arbitrary request-time set” as a simple row CHECK. Therefore finalization is an application/domain transaction contract:
 
@@ -607,7 +607,7 @@ The source-policy payload hash is SHA-256 over a precisely defined byte sequence
 For v1.3, use the following restricted canonical JSON profile (`CycleScope-CJSON-1`):
 
 1. Input must be a JSON object. Reject duplicate object keys during parsing.
-2. Object keys and string values MUST be Unicode NFC normalized. Reject non-NFC input rather than silently normalizing it after signature/hash calculation.
+2. Object keys and string values MUST be Unicode NFC normalized. The supported normalization profile is pinned to Unicode Character Database (UCD) **15.0.0**. The implementation MUST verify `unicodedata.unidata_version == "15.0.0"` at startup and in tests; otherwise canonicalization is unavailable and MUST fail closed. Reject non-NFC input rather than silently normalizing it after signature/hash calculation. Runtime/library upgrades that change UCD require an explicit canonicalization-profile review; do not silently broaden accepted text.
 3. Object keys are sorted lexicographically by their Unicode scalar-value sequence (code-point order).
 4. Emit UTF-8 without BOM; `ensure_ascii = false` semantics; no insignificant whitespace; separators are exactly `,` and `:`.
 5. Strings use JSON escaping only for quotation mark, reverse solidus, and control characters U+0000–U+001F. Control characters use lowercase `\u00xx`; do not escape `/` or non-ASCII characters.
@@ -688,13 +688,54 @@ The following fixed vector is normative and MUST be copied literally into the ca
 
 - SHA-256: `459ba79e833b30f155501ffd9fe6ff1533ef8d64d4f16e3f467677ae5964124e`
 
-Tests MUST compare the production output against these literal text, byte-hex, and digest constants. The test must not calculate its expected digest using the production canonicalizer. Additional vectors should cover empty strings/containers and the remaining control-character boundaries.
+Tests MUST compare the production output against these literal text, byte-hex, and digest constants. The test must not calculate its expected digest using the production canonicalizer. Additional vectors MUST cover empty strings/containers and all control characters U+0000 through U+001F, with expected canonical text, UTF-8 bytes, and SHA-256 stored as literal fixtures.
 
-### 17.6 v1.4 acceptance criteria
+### 17.6 v1.5 acceptance criteria
 
 - Scope header alone reconstructs the immutable requested run identity and candidate-set manifest; member rows cannot redefine the request.
 - Exactly one aggregate result row exists per finalized scope; it is the sole canonical numeric result returned to readers.
 - Aggregate value equals the Decimal sum of included member contributions; no eligible contributors never becomes numeric zero.
 - Canonical source-policy payload is stored as `TEXT NOT NULL COLLATE BINARY`, with exact UTF-8 byte identity and SHA-256 verification.
-- Fixed literal golden bytes and literal SHA-256 hashes pass independently of the production canonicalizer implementation.
+- Fixed literal golden bytes and literal SHA-256 hashes pass independently of the production canonicalizer implementation, including all U+0000–U+001F controls.
+- Requested-member manifests use numeric facility-ID ordering and canonical decimal ASCII serialization.
+- Canonicalization fails closed unless the runtime UCD version is exactly 15.0.0.
 - Policy row and finalized scope/result/member records are immutable after finalization.
+
+
+### 17.7 v1.5 normalization and manifest ordering addendum
+
+The following rules are normative additions to `CycleScope-CJSON-1` and the requested-member manifest contract:
+
+- `facility_id` is an integer identity. Reject non-integer IDs, negative IDs, duplicate IDs, and textual IDs with signs, whitespace, or leading zeros at the serialization boundary.
+- Sort requested facility IDs numerically ascending before serialization. For example, IDs `2` and `10` serialize in the order `2\n10`, never `10\n2`.
+- Serialize each ID as its canonical base-10 ASCII representation without leading zeros. The manifest is ASCII bytes (also valid UTF-8), joined by one LF, without a terminal LF. Empty set is the empty byte sequence and has its own fixed SHA-256 fixture.
+- `CycleScope-CJSON-1` requires UCD 15.0.0 for NFC validation. The canonicalizer MUST fail closed if the runtime reports another `unicodedata.unidata_version`; deployments MUST pin a compatible Python/runtime image. Supporting another UCD version requires a reviewed profile version change and new golden vectors.
+
+#### Fixed requested-member manifest vector
+
+- Input IDs (int): `[10, 2, 1]`
+- Numeric-sorted IDs: `[1, 2, 10]`
+- Canonical manifest text: `1\n2\n10` (no terminal newline)
+- Exact bytes hex: `310a320a3130`
+- SHA-256: `881af7b459033bb64ca9409734a3357fde03846195317a9ac027be16814549db`
+
+Tests MUST compare this digest as a checked-in literal; they MUST NOT derive the expected digest at runtime.
+
+#### Fixed control-boundary vector
+
+- Input string contains each code point U+0000 through U+001F exactly once, in ascending order.
+- Canonical text (the `\uXXXX` sequences shown are six literal ASCII characters each):
+
+```text
+{"controls":"\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000a\u000b\u000c\u000d\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f"}
+```
+
+- Exact UTF-8 bytes hex:
+
+```text
+7b22636f6e74726f6c73223a225c75303030305c75303030315c75303030325c75303030335c75303030345c75303030355c75303030365c75303030375c75303030385c75303030395c75303030615c75303030625c75303030635c75303030645c75303030655c75303030665c75303031305c75303031315c75303031325c75303031335c75303031345c75303031355c75303031365c75303031375c75303031385c75303031395c75303031615c75303031625c75303031635c75303031645c75303031655c7530303166227d
+```
+
+- SHA-256: `776929ecf2835c953b1f81c01b7132c0d521bb727dccacc177ac02fda13f2b70`
+
+The control-boundary text, bytes, and digest above are normative literal fixtures.
