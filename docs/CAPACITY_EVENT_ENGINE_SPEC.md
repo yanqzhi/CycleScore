@@ -1,8 +1,8 @@
-# Capacity Event & Effective Capacity Engine v1.5
+# Capacity Event & Effective Capacity Engine v1.6
 
 - Project: CycleScope
 - Sprint: 22
-- Status: Formal design baseline — v1.5 manifest ordering and Unicode normalization clarifications; implementation HOLD until accepted
+- Status: Formal design baseline — v1.6 empty-manifest and strict integer-ID clarifications; implementation HOLD until accepted
 - Decision: Facility is the canonical capacity aggregation unit.
 - Baseline: repository state reviewed at `bd45b8e`
 - Dependencies: Sprint 15 Industry Signal Data Foundation; Sprint 16 Classification & Region Master; Sprint 17 Industry Signal Aggregation; Sprint 19 Industry Supply & Demand; Sprint 20 Industry Cycle Analysis; Sprint 21 Industry Cycle Calibration.
@@ -698,6 +698,8 @@ Tests MUST compare the production output against these literal text, byte-hex, a
 - Canonical source-policy payload is stored as `TEXT NOT NULL COLLATE BINARY`, with exact UTF-8 byte identity and SHA-256 verification.
 - Fixed literal golden bytes and literal SHA-256 hashes pass independently of the production canonicalizer implementation, including all U+0000–U+001F controls.
 - Requested-member manifests use numeric facility-ID ordering and canonical decimal ASCII serialization.
+- Empty requested-member sets are accepted and use the literal empty-byte SHA-256 fixture; the result is `UNAVAILABLE`/NULL with `EMPTY_REQUESTED_SET`, never numeric zero.
+- Python facility-ID validation rejects `True` and `False` using exact-type validation (`type(value) is int`).
 - Canonicalization fails closed unless the runtime UCD version is exactly 15.0.0.
 - Policy row and finalized scope/result/member records are immutable after finalization.
 
@@ -706,9 +708,9 @@ Tests MUST compare the production output against these literal text, byte-hex, a
 
 The following rules are normative additions to `CycleScope-CJSON-1` and the requested-member manifest contract:
 
-- `facility_id` is an integer identity. Reject non-integer IDs, negative IDs, duplicate IDs, and textual IDs with signs, whitespace, or leading zeros at the serialization boundary.
+- `facility_id` is an integer identity. In Python, validate with `type(value) is int` (not `isinstance(value, int)`) so `True` and `False` are rejected even though `bool` subclasses `int`. Reject non-integer IDs, booleans, negative IDs, duplicate IDs, and textual IDs with signs, whitespace, or leading zeros at the serialization boundary.
 - Sort requested facility IDs numerically ascending before serialization. For example, IDs `2` and `10` serialize in the order `2\n10`, never `10\n2`.
-- Serialize each ID as its canonical base-10 ASCII representation without leading zeros. The manifest is ASCII bytes (also valid UTF-8), joined by one LF, without a terminal LF. Empty set is the empty byte sequence and has its own fixed SHA-256 fixture.
+- Serialize each ID as its canonical base-10 ASCII representation without leading zeros. The manifest is ASCII bytes (also valid UTF-8), joined by one LF, without a terminal LF. An empty requested facility set is **allowed**: it serializes to the empty byte sequence (`b""`), has `requested_member_count = 0`, and uses the fixed SHA-256 fixture below. It is not silently converted to a zero-capacity result; the aggregate result is NULL with `UNAVAILABLE` and reason `EMPTY_REQUESTED_SET`.
 - `CycleScope-CJSON-1` requires UCD 15.0.0 for NFC validation. The canonicalizer MUST fail closed if the runtime reports another `unicodedata.unidata_version`; deployments MUST pin a compatible Python/runtime image. Supporting another UCD version requires a reviewed profile version change and new golden vectors.
 
 #### Fixed requested-member manifest vector
@@ -720,6 +722,22 @@ The following rules are normative additions to `CycleScope-CJSON-1` and the requ
 - SHA-256: `881af7b459033bb64ca9409734a3357fde03846195317a9ac027be16814549db`
 
 Tests MUST compare this digest as a checked-in literal; they MUST NOT derive the expected digest at runtime.
+
+#### Fixed empty requested-member manifest vector
+
+- Policy: an empty requested set is valid and is distinct from a non-empty requested set whose facilities are all excluded.
+- Input IDs (int): `[]`
+- Requested member count: `0`
+- Canonical manifest text: empty string (zero bytes; no LF)
+- Exact bytes hex: empty byte sequence (`""` in a hex fixture)
+- SHA-256: `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- Expected aggregate: `UNAVAILABLE`, numeric value `NULL`, reason `EMPTY_REQUESTED_SET`, included contributor count `0`.
+
+The digest above is the standard SHA-256 of zero bytes and MUST be stored as a literal fixture. Tests MUST assert empty text, zero-length bytes, count `0`, and the literal digest independently.
+
+#### Facility ID type-validation tests
+
+The Python serializer MUST use exact-type validation (`type(facility_id) is int`). Add negative tests proving `True`, `False`, floats such as `1.0`, strings such as `"1"`, negative integers, and duplicate integers are rejected. In particular, do not use `isinstance(facility_id, int)`, because Python `bool` is a subclass of `int`.
 
 #### Fixed control-boundary vector
 
