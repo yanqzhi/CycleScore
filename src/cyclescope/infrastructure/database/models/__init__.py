@@ -11,6 +11,22 @@ from cyclescope.infrastructure.database.models.data_quality import (
     DataAnomalyModel,
     DataQualityReportModel,
 )
+from cyclescope.infrastructure.database.models.facility_capacity import (
+    CapacityProductModel,
+    FacilityCapacityAggregateModel,
+    FacilityCapacityAggregateScopeMemberModel,
+    FacilityCapacityAggregateScopeModel,
+    FacilityCapacityBaselineModel,
+    FacilityCapacityEventModel,
+    FacilityCapacitySnapshotInputModel,
+    FacilityCapacitySnapshotModel,
+    FacilityCapacitySourcePolicyModel,
+    FacilityClassificationHistoryModel,
+    FacilityCompanyRelationshipModel,
+    FacilityExternalIdentifierModel,
+    FacilityModel,
+    FacilityRevisionModel,
+)
 from cyclescope.infrastructure.database.models.financial_data import (
     FinancialItemMappingModel,
     FinancialItemModel,
@@ -138,6 +154,20 @@ __all__ = [
     "IndustryClassificationMappingModel",
     "RegionModel",
     "RegionRelationshipModel",
+    "FacilityModel",
+    "FacilityRevisionModel",
+    "FacilityExternalIdentifierModel",
+    "FacilityCompanyRelationshipModel",
+    "FacilityClassificationHistoryModel",
+    "CapacityProductModel",
+    "FacilityCapacitySourcePolicyModel",
+    "FacilityCapacityBaselineModel",
+    "FacilityCapacityEventModel",
+    "FacilityCapacitySnapshotModel",
+    "FacilityCapacitySnapshotInputModel",
+    "FacilityCapacityAggregateScopeModel",
+    "FacilityCapacityAggregateScopeMemberModel",
+    "FacilityCapacityAggregateModel",
 ]
 
 from cyclescope.infrastructure.database.models.ingestion import (

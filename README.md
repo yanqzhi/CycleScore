@@ -6,6 +6,12 @@ CycleScope is an independent Python application for cyclical-stock intelligence.
 
 The package uses a modular monolith. Domain types and repository contracts stay independent of SQLAlchemy; Application use cases depend on typed acquisition and repository ports; Infrastructure contains SQLAlchemy mappings, SQLite setup, repositories, configuration, logging, and input adapters. Security represents an instrument; Exchange-scoped Listing records hold tickers and trading lifecycle. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MASTER_DATA_SPEC.md](docs/MASTER_DATA_SPEC.md), and [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md).
 
+Sprint 22 adds facility identity, historical capacity events, point-in-time
+effective-capacity snapshots, and audited roll-ups over explicit facility
+scopes. Facility utilization, external data acquisition, unit conversion, and
+investment signals remain outside this module. See
+[docs/CAPACITY_EVENT_ENGINE_SPEC.md](docs/CAPACITY_EVENT_ENGINE_SPEC.md).
+
 ## Prerequisites and installation
 
 Python 3.12 or newer is required.

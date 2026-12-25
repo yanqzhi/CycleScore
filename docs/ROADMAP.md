@@ -16,6 +16,7 @@
 - Sprint 19: Descriptive industry supply-demand analysis over persisted production/shipments aggregates and exact-linked inventory context, with PIT cohort matching, explicit phase thresholds, input/scope audit, and append-only snapshots.
 - Sprint 20: Descriptive Industry Cycle Analysis over compatible Sprint 19 history with optional Sprint 17 utilization corroboration, explicit PIT provenance, versioned confirmation policy, and append-only snapshots; no score or investment recommendation.
 - Sprint 21: PIT walk-forward sensitivity review of Sprint 20 coverage and persistence gates, with deterministic caller-supplied threshold candidates and append-only audit; no automatic threshold selection or production activation.
+- Sprint 22: Facility identity and descriptive history, source-scoped capacity baselines/events, PIT effective-capacity snapshots, and explicit facility-set roll-ups with canonical source-policy and requested-scope audit.
 
 ## Recommended next step
 
@@ -39,6 +40,13 @@ counts. Sprint 21 sensitivity results are separate from operational
 configuration and cannot be promoted automatically. Independent target labels,
 capacity events, frequency inference, seasonality, and confidence calibration
 remain future work.
+
+Sprint 22 remains a facility-level descriptive data foundation. Facility
+utilization, facility identity inference beyond exact source-scoped IDs, unit
+and currency conversion, production-line allocation, live acquisition, and
+Sprint 17/20 integration are deferred. Company attribution and historical
+industry/region membership require explicit PIT revisions and caller-specified
+scope; incomplete history remains unavailable rather than inferred.
 # Sprint 12 — Value Score
 
 Value Score v1 is implemented as an append-only point-in-time snapshot engine.

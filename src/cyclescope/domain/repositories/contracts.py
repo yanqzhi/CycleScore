@@ -15,6 +15,21 @@ from cyclescope.domain.entities.cycle_score import CycleScore
 from cyclescope.domain.entities.daily_price import DailyPrice
 from cyclescope.domain.entities.data_source import DataSource
 from cyclescope.domain.entities.exchange import Exchange
+from cyclescope.domain.entities.facility_capacity import (
+    CapacityAggregateMember,
+    CapacityAggregateScope,
+    CapacityBaseline,
+    CapacityEvent,
+    CapacityProduct,
+    CapacitySourcePolicy,
+    Facility,
+    FacilityCapacityAggregate,
+    FacilityCapacitySnapshot,
+    FacilityClassificationHistory,
+    FacilityCompanyRelationship,
+    FacilityExternalIdentifier,
+    FacilityRevision,
+)
 from cyclescope.domain.entities.financial_data import (
     FinancialItem,
     FinancialItemMapping,
@@ -91,6 +106,120 @@ class Repository[EntityT](ABC):
     @abstractmethod
     def delete(self, entity_id: int) -> bool:
         """Delete by identifier and report whether a row was removed."""
+
+
+class FacilityCapacityRepository(ABC):
+    """Append-only Sprint 22 persistence port; methods flush only."""
+
+    @abstractmethod
+    def create_facility(self, entity: Facility) -> Facility: ...
+
+    @abstractmethod
+    def get_facility(self, facility_id: int) -> Facility | None: ...
+
+    @abstractmethod
+    def list_facility_revisions(
+        self, facility_id: int
+    ) -> tuple[FacilityRevision, ...]: ...
+
+    @abstractmethod
+    def create_product(self, entity: CapacityProduct) -> CapacityProduct: ...
+
+    @abstractmethod
+    def get_product_id(self, product_process_code: str) -> int | None: ...
+
+    @abstractmethod
+    def get_sub_industry_parent_id(self, sub_industry_id: int) -> int | None: ...
+
+    @abstractmethod
+    def create_facility_revision(
+        self, entity: FacilityRevision
+    ) -> FacilityRevision: ...
+
+    @abstractmethod
+    def create_external_identifier(
+        self, entity: FacilityExternalIdentifier
+    ) -> FacilityExternalIdentifier: ...
+
+    @abstractmethod
+    def find_external_identifier(
+        self, source_id: int, namespace: str, external_id: str, as_of: datetime
+    ) -> FacilityExternalIdentifier | None: ...
+
+    @abstractmethod
+    def create_company_relationship(
+        self, entity: FacilityCompanyRelationship
+    ) -> FacilityCompanyRelationship: ...
+
+    @abstractmethod
+    def list_company_relationships(
+        self, facility_id: int
+    ) -> tuple[FacilityCompanyRelationship, ...]: ...
+
+    @abstractmethod
+    def create_classification(
+        self, entity: FacilityClassificationHistory
+    ) -> FacilityClassificationHistory: ...
+
+    @abstractmethod
+    def list_classifications(
+        self, facility_id: int
+    ) -> tuple[FacilityClassificationHistory, ...]: ...
+
+    @abstractmethod
+    def create_source_policy(
+        self, entity: CapacitySourcePolicy
+    ) -> CapacitySourcePolicy: ...
+
+    @abstractmethod
+    def get_source_policy(self, policy_id: int) -> CapacitySourcePolicy | None: ...
+
+    @abstractmethod
+    def create_baseline(self, entity: CapacityBaseline) -> CapacityBaseline: ...
+
+    @abstractmethod
+    def list_baselines(self, facility_id: int) -> tuple[CapacityBaseline, ...]: ...
+
+    @abstractmethod
+    def create_event(self, entity: CapacityEvent) -> CapacityEvent: ...
+
+    @abstractmethod
+    def list_events(self, facility_id: int) -> tuple[CapacityEvent, ...]: ...
+
+    @abstractmethod
+    def create_snapshot(
+        self, entity: FacilityCapacitySnapshot
+    ) -> FacilityCapacitySnapshot: ...
+
+    @abstractmethod
+    def list_snapshots(
+        self, facility_ids: tuple[int, ...]
+    ) -> tuple[FacilityCapacitySnapshot, ...]: ...
+
+    @abstractmethod
+    def create_aggregate_scope(
+        self, entity: CapacityAggregateScope
+    ) -> CapacityAggregateScope: ...
+
+    @abstractmethod
+    def create_aggregate_member(
+        self, scope_id: int, entity: CapacityAggregateMember
+    ) -> CapacityAggregateMember: ...
+
+    @abstractmethod
+    def finalize_aggregate_scope(
+        self, scope_id: int, facility_ids: tuple[int, ...]
+    ) -> None: ...
+
+    @abstractmethod
+    def create_aggregate(
+        self, entity: FacilityCapacityAggregate
+    ) -> FacilityCapacityAggregate: ...
+
+    @abstractmethod
+    def get_aggregate_by_scope(
+        self, scope_id: int
+    ) -> FacilityCapacityAggregate | None: ...
 
 
 class IndustryRepository(Repository[Industry], ABC):

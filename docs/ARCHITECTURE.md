@@ -183,3 +183,29 @@ Candidate values are caller supplied, fold boundaries and input hashes are
 deterministic, and insufficient samples remain null/explicit. Calibration
 output has no production-config write path and the repository flushes only. See
 `INDUSTRY_CYCLE_CALIBRATION_SPEC.md`.
+
+# Facility Capacity Engine (Sprint 22)
+
+Sprint 22 adds a facility-owned capacity module. Domain entities model stable
+facility identity, append-only descriptive and classification history,
+effective-dated company roles, source-scoped baselines and event revisions,
+and immutable capacity snapshots. Domain services reconstruct one exact
+capacity series from a PIT-visible baseline and completed events, then sum
+explicit unique facility snapshots for a caller-resolved company, industry,
+region, or facility cohort. No inference is made from current Region Master
+relationships and Sprint 17/20 are not adapters or writers for this module.
+
+Application use cases validate identity/source policy, UTC `as_of`, historical
+target dates, effective-dated attribution, and requested-scope membership.
+Facility identity status is read from the latest descriptive revision visible
+at the requested cutoff; it is never taken from a mutable facility row.
+Classification revisions are grouped by their source-scoped assertion key and
+resolved through visible supersession tips; conflicting active assignments are
+excluded as ambiguous. Source-policy availability is checked against the same
+historical cutoff before a facility capacity snapshot is calculated.
+Infrastructure owns SQLAlchemy mappings and the additive migration. Repository
+methods flush only; the caller owns the transaction for the facility snapshot,
+scope header, member ledger, and aggregate result. `facility_capacity_aggregates`
+is the sole returned numeric aggregate authority. Source policies use the
+shared Domain `CycleScope-CJSON-1` serializer and SHA-256; provider acquisition,
+unit conversion, and facility utilization remain out of scope.

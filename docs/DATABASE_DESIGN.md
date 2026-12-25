@@ -182,3 +182,46 @@ classification/policy references. The schema enforces that no candidate is
 automatically selected. Existing Sprint 19 and Sprint 20 data is read-only,
 foreign keys use RESTRICT, repository writes flush only, and downgrade removes
 only these four tables. See `INDUSTRY_CYCLE_CALIBRATION_SPEC.md`.
+
+## Facility Capacity Engine (Sprint 22)
+
+Migration `0030_sprint22_facility_capacity` follows the observed Alembic head
+`0029_industry_cycle_calibration`. It is additive and creates the facility
+identity shell and descriptive revisions, source-scoped external identifiers,
+effective-dated operator/owner relationships, bitemporal classification
+history, controlled capacity products, immutable source-policy versions,
+baselines, event revisions, facility snapshots/input audit, aggregate scope
+headers/member ledgers, and aggregate result rows. Earlier migrations and
+Sprint 15–21 tables are not altered.
+
+The `facilities` table contains only its stable identifier and creation audit
+timestamps. Mutable descriptive attributes and identity status are held in
+append-only `facility_revisions`; historical aggregation filters those rows by
+`available_at <= as_of` before selecting the visible revision.
+Classification revision natural keys include facility, dimension, effective
+start, source, and stable source record key. Supersession foreign keys remain
+inside that natural key, allowing deterministic PIT tip selection without
+cross-source revision mixing. Source-policy rows persist their availability
+time and status alongside the canonical payload and digest.
+
+All facility, source, company, industry, sub-industry, region, product, policy,
+baseline, event, snapshot, and aggregate lineage uses RESTRICT foreign keys.
+Composite `(record_id, facility_id)` keys prevent an input or scope member from
+referencing another facility's revision/snapshot. Series natural keys include
+product/process, metric, unit, currency key, source, effective date, and
+revision. Partial unique indexes enforce a single active external identity and
+a single finalized deterministic scope request. Scope members have one unique
+row per `(aggregate_scope_id, facility_id)`; headers store the requested-member
+count and canonical SHA-256 manifest. The header is the request authority and
+the separate `facility_capacity_aggregates` row is the only aggregate numeric
+authority.
+
+Policy payloads are stored as binary-collated SQLite TEXT with exact CJSON-1
+UTF-8 bytes and SHA-256. Append-only triggers guard facility revisions,
+policies, capacity evidence, snapshots, inputs, members, and result rows. Scope
+headers may transition once from BUILDING to FINALIZED; members can be inserted
+only while BUILDING, and result insertion requires a finalized header. Empty
+requested sets finalize with the empty-byte digest and persist an UNAVAILABLE,
+NULL result with `EMPTY_REQUESTED_SET`. Repository writes flush only. Downgrade
+drops Sprint 22 triggers, indexes, and tables in dependency order, preserving
+all earlier rows.
